@@ -1,0 +1,30 @@
+com.proxy.cash
+├── Main.java
+│
+├── cache
+│   ├── Cache.java
+│   ├── CacheEntry.java
+│   └── CacheKey.java
+│
+├── cli
+│   └── CommandParser.java
+│
+├── client
+│   └── OriginClient.java
+│
+├── config
+│   └── ProxyConfig.java
+│
+├── ipc
+│   ├── IPCClient.java
+│   └── IPCServer.java
+│
+├── model
+│   └── CachedResponse.java
+│
+├── proxy
+│   └── ProxyService.java
+│
+└── server
+    ├── ProxyServer.java
+    └── RequestHandler.java
