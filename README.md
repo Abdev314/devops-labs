@@ -40,7 +40,7 @@ A GitHub Actions workflow that automatically deploys a static website to GitHub 
 
 **Project:** [roadmap.sh/github-actions-deployment-workflow](https://roadmap.sh/projects/github-actions-deployment-workflow)
 
-**Website:** [View live website](YOUR_LIVE_WEBSITE_URL)
+**Website:** [View live website](https://abdev314.github.io/devops-labs/)
 
 **Directory:** [`gh-deployment-workflow/`](./gh-deployment-workflow/)
 
