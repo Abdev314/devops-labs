@@ -7,6 +7,7 @@ import com.cache.proxy.http.HopByHopHeaders;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -19,19 +20,22 @@ public class RequestHandler implements HttpHandler {
     private final OriginClient originClient;
     private final Cache cache;
 
-    public RequestHandler (OriginClient originClient, Cache cache) {
+    public RequestHandler(OriginClient originClient, Cache cache) {
         this.originClient = originClient;
         this.cache = cache;
     }
+
     @Override
     public void handle(HttpExchange exchange) throws IOException {
 
         URI uri = exchange.getRequestURI();
-
         String method = exchange.getRequestMethod();
+
         if (!method.equalsIgnoreCase("GET")) {
             byte[] requestBody = exchange.getRequestBody().readAllBytes();
+
             HttpRequest request = originClient.buildRequest(uri, method, requestBody, exchange.getRequestHeaders());
+
             HttpResponse<byte[]> response;
             try {
                 response = originClient.sendRequest(request);
@@ -44,86 +48,110 @@ public class RequestHandler implements HttpHandler {
         }
 
         String cacheKey = uri.toString();
-        CachedResponse cachedResponse = cache.get(cacheKey);
+        CachedResponse cachedResponse = cache.get(cacheKey, exchange.getRequestHeaders());
+
+        // CACHE HIT
         if (cachedResponse != null) {
             if (!requiresRevalidation(cachedResponse)) {
                 sendCachedResponse(exchange, cachedResponse);
                 return;
             }
 
-            String etag = cachedResponse.getHeaders()
-                    .entrySet()
-                    .stream()
-                    .filter(entry -> entry.getKey().equalsIgnoreCase("ETag"))
-                    .flatMap(entry -> entry.getValue().stream())
-                    .findFirst()
-                    .orElse(null);
+            String etag = getHeaderValue(cachedResponse.getHeaders(), "ETag");
 
-            String lastModified = cachedResponse.getHeaders()
-                    .entrySet()
-                    .stream()
-                    .filter(entry -> entry.getKey().equalsIgnoreCase("Last-Modified"))
-                    .flatMap(entry -> entry.getValue().stream())
-                    .findFirst()
-                    .orElse(null);
+            String lastModified = getHeaderValue(cachedResponse.getHeaders(), "Last-Modified");
+            HttpRequest conditionalRequest =
+                    originClient.buildConditionalRequest(
+                            uri,
+                            etag,
+                            lastModified,
+                            exchange.getRequestHeaders()
+                    );
 
-            HttpRequest conditionalRequest = originClient.buildConditionalRequest(uri, etag, lastModified);
             HttpResponse<byte[]> validationResponse;
+
             try {
                 validationResponse = originClient.sendRequest(conditionalRequest);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IOException("Request interrupted", e);
             }
+
+            // RESOURCE HAS NOT CHANGED
             if (validationResponse.statusCode() == 304) {
                 sendCachedResponse(exchange, cachedResponse);
                 return;
             }
+
+            // RESOURCE HAS CHANGED
             if (validationResponse.statusCode() == 200) {
                 CachedResponse updated = new CachedResponse(
                         validationResponse.statusCode(),
                         validationResponse.headers().map(),
-                        validationResponse.body()
+                        validationResponse.body(),
+                        exchange.getRequestHeaders()
                 );
+                cache.remove(cacheKey, cachedResponse);
+
                 if (isCacheable(validationResponse)) {
                     cache.put(cacheKey, updated);
-                } else {
-                    cache.remove(cacheKey);
                 }
                 sendOriginResponse(exchange, validationResponse);
                 return;
             }
-            cache.remove(cacheKey);
+
+            // OTHER RESPONSE STATUS
+            cache.remove(cacheKey, cachedResponse);
             sendOriginResponse(exchange, validationResponse);
+            return;
         }
-        else  {
-            HttpRequest request = originClient.buildRequest(uri, "GET", new byte[0], exchange.getRequestHeaders());
-            HttpResponse<byte[]> response;
-            try {
-                response = originClient.sendRequest(request);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Request interrupted", e);
-            }
-            CachedResponse cached = new CachedResponse(
-                    response.statusCode(),
-                    response.headers().map(),
-                    response.body()
-            );
-            if (isCacheable(response)) {
-                cache.put(cacheKey, cached);
-            }
-            sendOriginResponse(exchange, response);
+
+        // CACHE MISS
+        HttpRequest request = originClient.buildRequest(uri, "GET", new byte[0], exchange.getRequestHeaders());
+        HttpResponse<byte[]> response;
+        try {
+            response = originClient.sendRequest(request);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Request interrupted", e);
         }
+
+        CachedResponse cached = new CachedResponse(
+                response.statusCode(),
+                response.headers().map(),
+                response.body(),
+                exchange.getRequestHeaders()
+        );
+
+        if (isCacheable(response)) {
+            cache.put(cacheKey, cached);
+        }
+        sendOriginResponse(exchange, response);
     }
+
     private boolean isCacheable(HttpResponse<byte[]> response) {
+
         if (response.statusCode() != 200) {
             return false;
         }
+
+        // Vary: * responses must not be stored.
+        for (String vary : response.headers().allValues("Vary")) {
+            for (String value : vary.split(",")) {
+                if (value.trim().equals("*")) {
+                    return false;
+                }
+            }
+        }
+
         String cacheControl = response.headers()
-                .firstValue("cache-Control")
+                .firstValue("Cache-Control")
                 .orElse(null);
-        if (cacheControl == null) { return true; }
+
+        if (cacheControl == null) {
+            return true;
+        }
+
         for (String directive : cacheControl.split(",")) {
             if (directive.trim().equalsIgnoreCase("no-store")
                     || directive.trim().equalsIgnoreCase("private")) {
@@ -134,19 +162,19 @@ public class RequestHandler implements HttpHandler {
     }
 
     private boolean requiresRevalidation(CachedResponse response) {
-        String cacheControl = response.getHeaders()
-                .entrySet()
-                .stream()
-                .filter(entry -> entry.getKey().equalsIgnoreCase("Cache-Control"))
-                .flatMap(entry -> entry.getValue().stream())
-                .findFirst()
-                .orElse(null);
+
+        String cacheControl = getHeaderValue(
+                response.getHeaders(), "Cache-Control"
+        );
         if (cacheControl == null) {
             return false;
         }
-        return hasNoCacheDirective(cacheControl);    }
+
+        return hasNoCacheDirective(cacheControl);
+    }
 
     private boolean hasNoCacheDirective(String cacheControl) {
+
         for (String value : cacheControl.split(",")) {
             if (value.trim().equalsIgnoreCase("no-cache")) {
                 return true;
@@ -155,7 +183,22 @@ public class RequestHandler implements HttpHandler {
         return false;
     }
 
-    private void sendCachedResponse(HttpExchange exchange, CachedResponse response) throws IOException {
+    private String getHeaderValue(
+            java.util.Map<String, java.util.List<String>> headers,
+            String headerName
+    ) {
+        return headers.entrySet()
+                .stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase(headerName))
+                .flatMap(entry -> entry.getValue().stream())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void sendCachedResponse(
+            HttpExchange exchange,
+            CachedResponse response
+    ) throws IOException {
         Headers responseHeaders = exchange.getResponseHeaders();
         Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(response.getHeaders());
         response.getHeaders().forEach((key, values) -> {
@@ -165,9 +208,10 @@ public class RequestHandler implements HttpHandler {
                 responseHeaders.put(key, values);
             }
         });
-
         responseHeaders.set("X-Cache", "HIT");
+
         byte[] body = response.getBody();
+
         exchange.sendResponseHeaders(response.getStatusCode(), body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
@@ -177,6 +221,7 @@ public class RequestHandler implements HttpHandler {
 
         Headers responseHeaders = exchange.getResponseHeaders();
         Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(response.headers().map());
+
         response.headers().map().forEach((key, values) -> {
             if (!excludedHeaders.contains(key.toLowerCase(Locale.ROOT))
                     && !key.equalsIgnoreCase("content-length")
@@ -186,7 +231,9 @@ public class RequestHandler implements HttpHandler {
         });
 
         responseHeaders.set("X-Cache", "MISS");
+
         byte[] body = response.body();
+
         exchange.sendResponseHeaders(response.statusCode(), body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
