@@ -1,13 +1,13 @@
 package com.cache.proxy.client;
 
 import com.cache.proxy.config.ProxyConfig;
+import com.cache.proxy.http.HopByHopHeaders;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.*;
-import com.cache.proxy.http.HopByHopHeaders;
 
 public class OriginClient {
 
@@ -45,10 +45,28 @@ public class OriginClient {
         return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
     }
 
-    public HttpRequest buildConditionalRequest(URI requestUri, String etag, String lastModified) {
+
+    public HttpRequest buildConditionalRequest(
+            URI requestUri,
+            String etag,
+            String lastModified,
+            Map<String, List<String>> headers
+    ) {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(origin + requestUri))
                 .GET();
+
+        Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(headers);
+
+        headers.forEach((key, values) -> {
+            String lowerKey = key.toLowerCase(Locale.ROOT);
+
+            if (!excludedHeaders.contains(lowerKey)
+                    && !lowerKey.equals("if-none-match")
+                    && !lowerKey.equals("if-modified-since")) {
+                values.forEach(value -> builder.header(key, value));
+            }
+        });
 
         if (etag != null) {
             builder.header("If-None-Match", etag);
@@ -58,4 +76,5 @@ public class OriginClient {
 
         return builder.build();
     }
+
 }
