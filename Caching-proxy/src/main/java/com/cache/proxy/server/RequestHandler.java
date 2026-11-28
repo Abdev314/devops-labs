@@ -25,6 +25,21 @@ public class RequestHandler implements HttpHandler {
 
         URI uri = exchange.getRequestURI();
 
+        String method = exchange.getRequestMethod();
+        if (!method.equalsIgnoreCase("GET")) {
+            byte[] requestBody = exchange.getRequestBody().readAllBytes();
+            HttpRequest request = originClient.buildRequest(uri, method, requestBody, exchange.getRequestHeaders());
+            HttpResponse<byte[]> response;
+            try {
+                response = originClient.sendRequest(request);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Request interrupted", e);
+            }
+            sendOriginResponse(exchange, response);
+            return;
+        }
+
         String cacheKey = uri.toString();
         CachedResponse cachedResponse = cache.get(cacheKey);
         if (cachedResponse != null) {
@@ -79,7 +94,7 @@ public class RequestHandler implements HttpHandler {
             sendOriginResponse(exchange, validationResponse);
         }
         else  {
-            HttpRequest request = originClient.buildRequest(uri);
+            HttpRequest request = originClient.buildRequest(uri, "GET", new byte[0], exchange.getRequestHeaders());
             HttpResponse<byte[]> response;
             try {
                 response = originClient.sendRequest(request);
