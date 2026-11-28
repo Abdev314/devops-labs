@@ -27,8 +27,8 @@ public class OriginClient {
                 .build();
     }
 
-    public HttpResponse<String> sendRequest(HttpRequest request)
+    public HttpResponse<byte[]> sendRequest(HttpRequest request)
         throws IOException, InterruptedException {
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
+        return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
     }
 }

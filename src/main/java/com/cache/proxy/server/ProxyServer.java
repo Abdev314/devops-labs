@@ -1,5 +1,6 @@
 package com.cache.proxy.server;
 
+import com.cache.proxy.cache.Cache;
 import com.cache.proxy.client.OriginClient;
 import com.cache.proxy.config.ProxyConfig;
 import com.sun.net.httpserver.HttpServer;
@@ -9,11 +10,13 @@ import java.net.InetSocketAddress;
 public class ProxyServer {
 
     private final HttpServer server;
+    private final Cache cache;
 
     public ProxyServer(ProxyConfig config) throws IOException {
+        cache = new Cache(60_000);
         server = HttpServer.create(new InetSocketAddress(config.getPort()), 0);
         OriginClient originClient = new OriginClient(config);
-        server.createContext("/", new RequestHandler(originClient));
+        server.createContext("/", new RequestHandler(originClient, cache));
     }
     public void StartServer() {
         server.start();

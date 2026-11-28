@@ -1,58 +1,76 @@
 package com.cache.proxy.server;
 
+import com.cache.proxy.cache.Cache;
+import com.cache.proxy.cache.CachedResponse;
 import com.cache.proxy.client.OriginClient;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 
 public class RequestHandler implements HttpHandler {
 
     private OriginClient originClient;
+    private final Cache cache;
 
-    public RequestHandler (OriginClient originClient) { this.originClient = originClient; }
+    public RequestHandler (OriginClient originClient, Cache cache) {
+        this.originClient = originClient;
+        this.cache = cache;
+    }
     @Override
     public void handle(HttpExchange exchange) throws IOException {
 
-        String method = exchange.getRequestMethod();
         URI uri = exchange.getRequestURI();
 
-        HttpRequest request = originClient.buildRequest(uri);
-        HttpResponse<String> response;
-        try {
-            response = originClient.sendRequest(request);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Request interrupted", e);
+        String cacheKey = uri.toString();
+        CachedResponse cachedResponse = cache.get(cacheKey);
+        if (cachedResponse != null) {
+            Headers responseHeaders = exchange.getResponseHeaders();
+            cachedResponse.getHeaders().forEach((key, values) -> {
+                if (!key.equalsIgnoreCase("content-length")) {
+                    responseHeaders.put(key, values);
+                }
+            });
+            responseHeaders.set("X-Cache", "HIT");
+            byte[] body = cachedResponse.getBody();
+            exchange.sendResponseHeaders(cachedResponse.getStatusCode(), body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
         }
-        System.out.println("Origin headers: " + response.headers());
-
-        Headers headers = exchange.getRequestHeaders();
-        InputStream inputStream = exchange.getRequestBody();
-        byte[] requestBytes = inputStream.readAllBytes();
-        String requestBody = new String(requestBytes, StandardCharsets.UTF_8);
-
-        System.out.println("Method: " + method);
-        System.out.println("URI: " + uri);
-        System.out.println("Headers: " + headers);
-        System.out.println("Body: " + requestBody);
-
-        String responseBody = response.body();
-        byte[] responseBytes = responseBody.getBytes(StandardCharsets.UTF_8);
-
-        Headers responseHeaders = exchange.getResponseHeaders();
-        response.headers().map().forEach((key, values) -> {
-            if (!key.equalsIgnoreCase("content-length")) {
-                responseHeaders.put(key, values);
+        else  {
+            HttpRequest request = originClient.buildRequest(uri);
+            HttpResponse<byte[]> response;
+            try {
+                response = originClient.sendRequest(request);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Request interrupted", e);
             }
-        });
-        exchange.sendResponseHeaders(response.statusCode(), responseBytes.length);
-        exchange.getResponseBody().write(responseBytes);
-        exchange.close();
+            System.out.println("Origin headers: " + response.headers());
+            CachedResponse cached = new CachedResponse(
+                    response.statusCode(),
+                    response.headers().map(),
+                    response.body()
+            );
+            cache.put(cacheKey, cached);
+
+            Headers responseHeaders = exchange.getResponseHeaders();
+            response.headers().map().forEach((key, values) -> {
+                if (!key.equalsIgnoreCase("content-length")) {
+                    responseHeaders.put(key, values);
+                }
+            });
+            responseHeaders.set("X-Cache", "MISS");
+
+            byte[] body = response.body();
+            exchange.sendResponseHeaders(response.statusCode(), body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        }
+
+
     }
 }
