@@ -6,6 +6,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
 
 public class OriginClient {
 
@@ -19,11 +21,23 @@ public class OriginClient {
         origin = config.getOrigin();
     }
 
-    public HttpRequest buildRequest(URI requestUri) {
-        return HttpRequest.newBuilder()
+    public HttpRequest buildRequest(
+            URI requestUri,
+            String method,
+            byte[] body,
+            Map<String, List<String>> headers
+    ) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(origin + requestUri))
-                .GET()
-                .build();
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+        headers.forEach((key, values) -> {
+            if (!key.equalsIgnoreCase("Host")
+                    && !key.equalsIgnoreCase("Content-Length")
+                    && !key.equalsIgnoreCase("Connection")) {
+                values.forEach(value -> builder.header(key, value));
+            }
+        });
+        return builder.build();
     }
 
     public HttpResponse<byte[]> sendRequest(HttpRequest request)
