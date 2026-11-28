@@ -3,6 +3,7 @@ package com.cache.proxy.server;
 import com.cache.proxy.cache.Cache;
 import com.cache.proxy.cache.CachedResponse;
 import com.cache.proxy.client.OriginClient;
+import com.cache.proxy.http.HopByHopHeaders;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -10,6 +11,8 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Locale;
+import java.util.Set;
 
 public class RequestHandler implements HttpHandler {
 
@@ -102,7 +105,6 @@ public class RequestHandler implements HttpHandler {
                 Thread.currentThread().interrupt();
                 throw new IOException("Request interrupted", e);
             }
-            System.out.println("Origin headers: " + response.headers());
             CachedResponse cached = new CachedResponse(
                     response.statusCode(),
                     response.headers().map(),
@@ -155,8 +157,11 @@ public class RequestHandler implements HttpHandler {
 
     private void sendCachedResponse(HttpExchange exchange, CachedResponse response) throws IOException {
         Headers responseHeaders = exchange.getResponseHeaders();
+        Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(response.getHeaders());
         response.getHeaders().forEach((key, values) -> {
-            if (!key.equalsIgnoreCase("content-length")) {
+            if (!excludedHeaders.contains(key.toLowerCase(Locale.ROOT))
+                    && !key.equalsIgnoreCase("content-length")
+                    && !key.startsWith(":")) {
                 responseHeaders.put(key, values);
             }
         });
@@ -171,8 +176,11 @@ public class RequestHandler implements HttpHandler {
     private void sendOriginResponse(HttpExchange exchange, HttpResponse<byte[]> response) throws IOException {
 
         Headers responseHeaders = exchange.getResponseHeaders();
+        Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(response.headers().map());
         response.headers().map().forEach((key, values) -> {
-            if (!key.equalsIgnoreCase("content-length")) {
+            if (!excludedHeaders.contains(key.toLowerCase(Locale.ROOT))
+                    && !key.equalsIgnoreCase("content-length")
+                    && !key.startsWith(":")) {
                 responseHeaders.put(key, values);
             }
         });

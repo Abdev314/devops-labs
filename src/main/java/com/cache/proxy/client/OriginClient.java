@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.*;
+import com.cache.proxy.http.HopByHopHeaders;
 
 public class OriginClient {
 
@@ -30,8 +31,7 @@ public class OriginClient {
                 .uri(URI.create(origin + requestUri))
                 .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
 
-        Set<String> excludedHeaders = getHopByHopHeaders(headers);
-
+        Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(headers);
         headers.forEach((key, values) -> {
             if (!excludedHeaders.contains(key.toLowerCase(Locale.ROOT))) {
                 values.forEach(value -> builder.header(key, value));
@@ -57,33 +57,5 @@ public class OriginClient {
         }
 
         return builder.build();
-    }
-
-    private Set<String> getHopByHopHeaders(Map<String, List<String>> headers) {
-        Set<String> excluded = new HashSet<>(Set.of(
-                "host",
-                "content-length",
-                "connection",
-                "keep-alive",
-                "proxy-authenticate",
-                "proxy-authorization",
-                "proxy-connection",
-                "te",
-                "trailer",
-                "transfer-encoding",
-                "upgrade",
-                "expect"
-        ));
-
-        headers.forEach((key, values) -> {
-            if (key.equalsIgnoreCase("Connection")) {
-                values.forEach(value -> {
-                    for (String token : value.split(",")) {
-                        excluded.add(token.trim().toLowerCase(Locale.ROOT));
-                    }
-                });
-            }
-        });
-        return excluded;
     }
 }
