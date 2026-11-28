@@ -103,14 +103,17 @@ public class RequestHandler implements HttpHandler {
         if (response.statusCode() != 200) {
             return false;
         }
-        return response.headers()
+        String cacheControl = response.headers()
                 .firstValue("cache-Control")
-                .map(value -> {
-                    String directives = value.toLowerCase();
-                    return !directives.contains("no-store")
-                            && !directives.contains("private");
-                })
-                .orElse(true);
+                .orElse(null);
+        if (cacheControl == null) { return true; }
+        for (String directive : cacheControl.split(",")) {
+            if (directive.trim().equalsIgnoreCase("no-store")
+                    || directive.trim().equalsIgnoreCase("private")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean requiresRevalidation(CachedResponse response) {
