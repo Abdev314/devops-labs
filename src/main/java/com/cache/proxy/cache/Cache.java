@@ -3,6 +3,7 @@ package com.cache.proxy.cache;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class Cache {
 
@@ -10,11 +11,18 @@ public class Cache {
     private final ConcurrentHashMap<String, ConcurrentHashMap<String, CachedResponse>> storage = new ConcurrentHashMap<>();
     private final LinkedHashMap<String, CachedResponse> accessOrder = new LinkedHashMap<>(16, 0.75f, true);
     private final int maxEntries;
+    private final AtomicLong hits = new AtomicLong();
+    private final AtomicLong misses = new AtomicLong();
+    private final AtomicLong evictions = new AtomicLong();
 
     public Cache(long ttl, int maxEntries) {
         this.ttl = ttl;
         this.maxEntries = maxEntries;
     }
+
+    public long getHits() { return hits.get(); }
+    public long getMisses() { return misses.get(); }
+    public long getEvictions() { return evictions.get(); }
 
     public void put(String key, CachedResponse response) {
         if (response.hasVaryStar()) {return;}
@@ -30,6 +38,7 @@ public class Cache {
     public CachedResponse get(String key, Map<String, java.util.List<String>> requestHeaders) {
         ConcurrentHashMap<String, CachedResponse> variants = storage.get(key);
         if (variants == null) {
+            misses.incrementAndGet();
             return null;
         }
 
@@ -53,7 +62,11 @@ public class Cache {
                 }
             }
         }
-
+        if (matchingResponse == null) {
+            misses.incrementAndGet();
+        } else {
+            hits.incrementAndGet();
+        }
         if (variants.isEmpty()) {
             storage.remove(key, variants);
         }
@@ -109,6 +122,7 @@ public class Cache {
                 accessOrder.remove(oldestCachedResponse.getKey());
             }
             CachedResponse responseToRemove = oldestCachedResponse.getValue();
+            evictions.incrementAndGet();
             for(Map.Entry<String, ConcurrentHashMap<String, CachedResponse>> cacheEntry : storage.entrySet()){
                 ConcurrentHashMap<String, CachedResponse> variants = cacheEntry.getValue();
                 for (Map.Entry<String, CachedResponse> variant : variants.entrySet()){
@@ -122,4 +136,12 @@ public class Cache {
             }
         }
     }
+
+    public void resetStats() {
+        hits.set(0);
+        misses.set(0);
+        evictions.set(0);
+    }
+
+
 }
