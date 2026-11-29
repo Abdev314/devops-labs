@@ -31,6 +31,22 @@ public class Main {
             return;
         }
 
+        if (parser.getCommand() == Command.ClearCache) {
+            HttpClient client = HttpClient.newHttpClient();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:8081/cache/clear"))
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+
+            HttpResponse<String> response = client.send(
+                    request, HttpResponse.BodyHandlers.ofString()
+            );
+
+            System.out.println(response.body());
+            return;
+        }
+
         ProxyConfig config = new ProxyConfig(
                 parser.getPort() == 0 ? 8080 : parser.getPort(),
                 parser.getOrigin() == null ? "https://dummyjson.com" : parser.getOrigin(),
