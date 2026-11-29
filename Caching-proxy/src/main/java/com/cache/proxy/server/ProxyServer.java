@@ -13,7 +13,7 @@ public class ProxyServer {
     private final Cache cache;
 
     public ProxyServer(ProxyConfig config) throws IOException {
-        cache = new Cache(60_000);
+        cache = new Cache(60_000, 3);
         server = HttpServer.create(new InetSocketAddress(config.getPort()), 0);
         OriginClient originClient = new OriginClient(config);
         server.createContext("/", new RequestHandler(originClient, cache));
