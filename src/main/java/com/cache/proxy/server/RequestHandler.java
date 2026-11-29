@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.util.Locale;
 import java.util.Set;
 
@@ -36,12 +37,9 @@ public class RequestHandler implements HttpHandler {
 
             HttpRequest request = originClient.buildRequest(uri, method, requestBody, exchange.getRequestHeaders());
 
-            HttpResponse<byte[]> response;
-            try {
-                response = originClient.sendRequest(request);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Request interrupted", e);
+            HttpResponse<byte[]> response = fetchFromOrigin(exchange, request);
+            if (response == null) {
+                return;
             }
             sendOriginResponse(exchange, response);
             return;
@@ -68,13 +66,9 @@ public class RequestHandler implements HttpHandler {
                             exchange.getRequestHeaders()
                     );
 
-            HttpResponse<byte[]> validationResponse;
-
-            try {
-                validationResponse = originClient.sendRequest(conditionalRequest);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Request interrupted", e);
+            HttpResponse<byte[]> validationResponse = fetchFromOrigin(exchange, conditionalRequest);
+            if (validationResponse == null) {
+                return;
             }
 
             // RESOURCE HAS NOT CHANGED
@@ -108,12 +102,9 @@ public class RequestHandler implements HttpHandler {
 
         // CACHE MISS
         HttpRequest request = originClient.buildRequest(uri, "GET", new byte[0], exchange.getRequestHeaders());
-        HttpResponse<byte[]> response;
-        try {
-            response = originClient.sendRequest(request);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Request interrupted", e);
+        HttpResponse<byte[]> response = fetchFromOrigin(exchange, request);
+        if (response == null) {
+            return;
         }
 
         CachedResponse cached = new CachedResponse(
@@ -127,6 +118,31 @@ public class RequestHandler implements HttpHandler {
             cache.put(cacheKey, cached);
         }
         sendOriginResponse(exchange, response);
+    }
+
+    private HttpResponse<byte[]> fetchFromOrigin(HttpExchange exchange, HttpRequest request) throws IOException {
+        try {
+            return originClient.sendRequest(request);
+
+        } catch (HttpTimeoutException e) {
+            sendErrorResponse(exchange, 504, "Gateway Timeout");
+
+        } catch (IOException e) {
+            sendErrorResponse(exchange, 502, "Bad Gateway");
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            sendErrorResponse(exchange, 503, "Service Unavailable");
+        }
+        return null;
+    }
+
+    private void sendErrorResponse(HttpExchange exchange, int statusCode, String message) throws IOException {
+        byte[] body = message.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        exchange.sendResponseHeaders(statusCode, body.length);
+        exchange.getResponseBody().write(body);
+        exchange.close();
     }
 
     private boolean isCacheable(HttpResponse<byte[]> response) {

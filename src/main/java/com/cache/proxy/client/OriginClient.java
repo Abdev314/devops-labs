@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.*;
 
 public class OriginClient {
@@ -16,6 +17,7 @@ public class OriginClient {
 
     public OriginClient(ProxyConfig config) {
         client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
         origin = config.getOrigin();
@@ -29,6 +31,7 @@ public class OriginClient {
     ) {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(origin + requestUri))
+                .timeout(Duration.ofSeconds(10))
                 .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
 
         Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(headers);
@@ -54,6 +57,7 @@ public class OriginClient {
     ) {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(origin + requestUri))
+                .timeout(Duration.ofSeconds(10))
                 .GET();
 
         Set<String> excludedHeaders = HopByHopHeaders.getExcludedHeaders(headers);
