@@ -14,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 public class RequestHandler implements HttpHandler {
@@ -31,6 +32,17 @@ public class RequestHandler implements HttpHandler {
 
         URI uri = exchange.getRequestURI();
         String method = exchange.getRequestMethod();
+
+        if (hasInvalidHeaders(exchange)) {
+            sendErrorResponse(exchange, 400, "Bad Request");
+            return;
+        }
+
+        String path = uri.getRawPath();
+        if (path == null || !path.startsWith("/")) {
+            sendErrorResponse(exchange, 400, "Bad Request");
+            return;
+        }
 
         if (!method.equalsIgnoreCase("GET")) {
             byte[] requestBody = exchange.getRequestBody().readAllBytes();
@@ -143,6 +155,16 @@ public class RequestHandler implements HttpHandler {
         exchange.sendResponseHeaders(statusCode, body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
+    }
+
+    private boolean hasInvalidHeaders(HttpExchange exchange) {
+        return exchange.getRequestHeaders().entrySet().stream()
+                .anyMatch(entry ->
+                        entry.getKey() == null
+                                || entry.getKey().isBlank()
+                                || entry.getValue() == null
+                                || entry.getValue().stream().anyMatch(Objects::isNull)
+                );
     }
 
     private boolean isCacheable(HttpResponse<byte[]> response) {
