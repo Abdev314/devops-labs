@@ -53,3 +53,15 @@ A Bash script managed by systemd that runs continuously, logs messages every 10 
 **Project:** [roadmap.sh/dummy-systemd-service](https://roadmap.sh/projects/dummy-systemd-service)
 
 **Directory:** [`Dummy-Systemd-Service/`](./Dummy-Systemd-Service/)
+
+---
+
+### Caching Proxy
+
+A Java-based HTTP caching proxy that forwards requests to an origin server, caches eligible responses in memory, and serves repeated requests from the cache.
+
+The project explores reverse proxy architecture, HTTP communication, caching strategies, TTL, LRU eviction, cache revalidation, HTTP headers, concurrency, and server-side Java development.
+
+**Project:** roadmap.sh/caching-server
+
+**Directory:** Caching-proxy/
