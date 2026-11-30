@@ -44,7 +44,6 @@ This project is part of the [roadmap.sh Caching Server project](https://roadmap.
 | ConcurrentHashMap | In-memory cache storage |
 | LinkedHashMap | LRU access-order tracking |
 | AtomicLong | Thread-safe cache statistics |
-| JUnit 5 | Unit testing |
 
 ## Architecture
 
