@@ -62,6 +62,6 @@ A Java-based HTTP caching proxy that forwards requests to an origin server, cach
 
 The project explores reverse proxy architecture, HTTP communication, caching strategies, TTL, LRU eviction, cache revalidation, HTTP headers, concurrency, and server-side Java development.
 
-**Project:** roadmap.sh/caching-server
+**Project:** [roadmap.sh/caching-server](https://roadmap.sh/projects/caching-server)
 
-**Directory:** Caching-proxy/
+**Directory:** [`Caching-proxy`](./Caching-proxy)
