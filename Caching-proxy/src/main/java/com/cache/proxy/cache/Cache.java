@@ -24,7 +24,7 @@ public class Cache {
     public long getMisses() { return misses.get(); }
     public long getEvictions() { return evictions.get(); }
 
-    public void put(String key, CachedResponse response) {
+    public synchronized void put(String key, CachedResponse response) {
         if (response.hasVaryStar()) {return;}
 
         String variantKey = response.getVariantKey();
@@ -35,7 +35,7 @@ public class Cache {
         }
     }
 
-    public CachedResponse get(String key, Map<String, java.util.List<String>> requestHeaders) {
+    public synchronized CachedResponse get(String key, Map<String, java.util.List<String>> requestHeaders) {
         ConcurrentHashMap<String, CachedResponse> variants = storage.get(key);
         if (variants == null) {
             misses.incrementAndGet();
@@ -73,7 +73,7 @@ public class Cache {
         return matchingResponse;
     }
 
-    public void remove(String key) {
+    public synchronized void remove(String key) {
         ConcurrentHashMap<String, CachedResponse> variants = storage.remove(key);
         if (variants == null) { return; }
 
@@ -83,7 +83,7 @@ public class Cache {
         }
     }
 
-    public void remove(String key, CachedResponse response) {
+    public synchronized void remove(String key, CachedResponse response) {
         ConcurrentHashMap<String, CachedResponse> variants = storage.get(key);
         if (variants == null) {
             return;
@@ -96,7 +96,7 @@ public class Cache {
         }
     }
 
-    public void clear() {
+    public synchronized void clear() {
         storage.clear();
 
         synchronized (accessOrder) {
