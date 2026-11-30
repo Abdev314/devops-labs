@@ -3,15 +3,13 @@
 <p align="center">
   <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/java/java-original-wordmark.svg" width="120" />
   <br/>
-  <strong>JAVA FOR SERVERS</strong>
-  <br/>
-  <sub>Backend Development • HTTP • Server Architecture</sub>
+  <strong>Java for servers</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Backend-12733A?style=flat" />
-  <img src="https://img.shields.io/badge/HTTP-2563EB?style=flat" />
-  <img src="https://img.shields.io/badge/Server-6A5ACD?style=flat" />
+  <img src="https://img.shields.io/badge/Networking-2563EB?style=flat" />
+  <img src="https://img.shields.io/badge/Servers-6A5ACD?style=flat" />
 </p>
 
 A Java-based caching proxy server that forwards HTTP requests to an origin server, stores eligible responses in memory, and reuses cached responses to reduce unnecessary network requests.
