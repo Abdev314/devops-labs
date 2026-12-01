@@ -17,11 +17,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: Caching-proxy/pom.xml
 
       - name: Build application
+        working-directory: Caching-proxy
         run: mvn clean package
 
       - name: Create Windows installer
+        working-directory: Caching-proxy
         run: |
           jpackage `
             --type exe `
@@ -39,4 +42,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CachingProxy-Windows-Installer
-          path: release/*.exe
+          path: Caching-proxy/release/*.exe
