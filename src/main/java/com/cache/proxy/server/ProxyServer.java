@@ -3,6 +3,7 @@ package com.cache.proxy.server;
 import com.cache.proxy.cache.Cache;
 import com.cache.proxy.client.OriginClient;
 import com.cache.proxy.config.ProxyConfig;
+import com.cache.proxy.logging.ServerLogger;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -22,35 +23,21 @@ public class ProxyServer {
         managementServer.createContext("/cache", new CacheManagementHandler(cache));
     }
 
-    public void printCacheStats() {
-        System.out.println("Cache Statistics:");
-        System.out.println("Hits: " + cache.getHits());
-        System.out.println("Misses: " + cache.getMisses());
-        System.out.println("Evictions: " + cache.getEvictions());
-    }
-
     public void StartServer() {
         server.start();
         managementServer.start();
 
         Runtime runtime = Runtime.getRuntime();
-        System.out.println("[INFO] Starting Caching Proxy...");
-        System.out.println("[INFO] Java: " + System.getProperty("java.version"));
-        System.out.println("[INFO] JVM: " + System.getProperty("java.vm.name"));
-        System.out.println("[INFO] OS: " + System.getProperty("os.name"));
-        System.out.println("[INFO] OS Version: " + System.getProperty("os.version"));
-        System.out.println("[INFO] Architecture: " + System.getProperty("os.arch"));
-        System.out.println("[INFO] CPUs: " + runtime.availableProcessors());
-        System.out.println("[INFO] JVM Max Memory: " +
-                runtime.maxMemory() / (1024 * 1024) + " MB");
-        System.out.println("[INFO] JVM Allocated Memory: " +
-                runtime.totalMemory() / (1024 * 1024) + " MB");
-
-        System.out.println("[INFO] Server: Java HttpServer");
-        System.out.println("[INFO] Address: " +
-                server.getAddress().getHostString() + ":" +
-                server.getAddress().getPort());
-
-        System.out.println("[INFO] Proxy is ready to accept requests");
+        ServerLogger.info("Starting Caching Proxy...");
+        ServerLogger.info("Java: " + System.getProperty("java.version"));
+        ServerLogger.info("JVM: " + System.getProperty("java.vm.name"));
+        ServerLogger.info("Operating System: " + System.getProperty("os.name") + " " + System.getProperty("os.version"));
+        ServerLogger.info("Architecture: " + System.getProperty("os.arch"));
+        ServerLogger.info("Available Processors: " + runtime.availableProcessors());
+        ServerLogger.info("JVM Maximum Memory: " + runtime.maxMemory() / (1024 * 1024) + " MB");
+        ServerLogger.info("JVM Allocated Memory: " + runtime.totalMemory() / (1024 * 1024) + " MB");
+        ServerLogger.info("HTTP Engine: Java HttpServer");
+        ServerLogger.info("Listening on: " + server.getAddress().getHostString() + ":" + server.getAddress().getPort());
+        ServerLogger.info("Caching Proxy is ready to accept requests.");
     }
 }
