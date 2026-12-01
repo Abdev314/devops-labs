@@ -23,21 +23,26 @@ public class ProxyServer {
         managementServer.createContext("/cache", new CacheManagementHandler(cache));
     }
 
-    public void StartServer() {
+    private static void logStartup(String message) throws InterruptedException {
+        ServerLogger.info(message);
+        Thread.sleep(600);
+    }
+
+    public void StartServer() throws InterruptedException {
         server.start();
         managementServer.start();
 
         Runtime runtime = Runtime.getRuntime();
-        ServerLogger.info("Starting Caching Proxy...");
-        ServerLogger.info("Java: " + System.getProperty("java.version"));
-        ServerLogger.info("JVM: " + System.getProperty("java.vm.name"));
-        ServerLogger.info("Operating System: " + System.getProperty("os.name") + " " + System.getProperty("os.version"));
-        ServerLogger.info("Architecture: " + System.getProperty("os.arch"));
-        ServerLogger.info("Available Processors: " + runtime.availableProcessors());
-        ServerLogger.info("JVM Maximum Memory: " + runtime.maxMemory() / (1024 * 1024) + " MB");
-        ServerLogger.info("JVM Allocated Memory: " + runtime.totalMemory() / (1024 * 1024) + " MB");
-        ServerLogger.info("HTTP Engine: Java HttpServer");
-        ServerLogger.info("Listening on: " + server.getAddress().getHostString() + ":" + server.getAddress().getPort());
-        ServerLogger.info("Caching Proxy is ready to accept requests.");
+        logStartup("Starting Caching Proxy...");
+        logStartup("Java: " + System.getProperty("java.version"));
+        logStartup("JVM: " + System.getProperty("java.vm.name"));
+        logStartup("Operating System: " + System.getProperty("os.name") + " " + System.getProperty("os.version"));
+        logStartup("Architecture: " + System.getProperty("os.arch"));
+        logStartup("Available Processors: " + runtime.availableProcessors());
+        logStartup("JVM Maximum Memory: " + runtime.maxMemory() / (1024 * 1024) + " MB");
+        logStartup("JVM Allocated Memory: " + runtime.totalMemory() / (1024 * 1024) + " MB");
+        logStartup("HTTP Engine: Java HttpServer");
+        logStartup("Listening on: " + server.getAddress().getHostString() + ":" + server.getAddress().getPort());
+        logStartup("Caching Proxy is ready to accept requests");
     }
 }
