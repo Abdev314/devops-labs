@@ -1,5 +1,6 @@
 package com.cache.proxy.server;
 
+import com.cache.proxy.logging.ServerLogger;
 import com.cache.proxy.cache.Cache;
 import com.cache.proxy.cache.CachedResponse;
 import com.cache.proxy.client.OriginClient;
@@ -43,6 +44,7 @@ public class RequestHandler implements HttpHandler {
             sendErrorResponse(exchange, 400, "Bad Request");
             return;
         }
+        ServerLogger.info(method + " " + path + " received");
 
         if (!method.equalsIgnoreCase("GET")) {
             byte[] requestBody = exchange.getRequestBody().readAllBytes();
@@ -59,10 +61,16 @@ public class RequestHandler implements HttpHandler {
 
         String cacheKey = uri.toString();
         CachedResponse cachedResponse = cache.get(cacheKey, exchange.getRequestHeaders());
+        if (cachedResponse != null) {
+            ServerLogger.info("Cache HIT: " + path);
+        } else {
+            ServerLogger.info("Cache MISS: " + path);
+        }
 
         // CACHE HIT
         if (cachedResponse != null) {
             if (!requiresRevalidation(cachedResponse)) {
+                ServerLogger.info("Serving cached response: " + path);
                 sendCachedResponse(exchange, cachedResponse);
                 return;
             }
@@ -85,12 +93,14 @@ public class RequestHandler implements HttpHandler {
 
             // RESOURCE HAS NOT CHANGED
             if (validationResponse.statusCode() == 304) {
+                ServerLogger.info("Cache revalidated: " + path + " (304 Not Modified)");
                 sendCachedResponse(exchange, cachedResponse);
                 return;
             }
 
             // RESOURCE HAS CHANGED
             if (validationResponse.statusCode() == 200) {
+                ServerLogger.info("Cached resource updated: " + path);
                 CachedResponse updated = new CachedResponse(
                         validationResponse.statusCode(),
                         validationResponse.headers().map(),
@@ -101,6 +111,9 @@ public class RequestHandler implements HttpHandler {
 
                 if (isCacheable(validationResponse)) {
                     cache.put(cacheKey, updated);
+                    ServerLogger.info("Updated response cached: " + path);
+                } else {
+                    ServerLogger.info("Updated response not cacheable: " + path);
                 }
                 sendOriginResponse(exchange, validationResponse);
                 return;
@@ -128,28 +141,37 @@ public class RequestHandler implements HttpHandler {
 
         if (isCacheable(response)) {
             cache.put(cacheKey, cached);
+            ServerLogger.info("Response cached: " + path);
+        } else {
+            ServerLogger.info("Response not cached: " + path);
         }
         sendOriginResponse(exchange, response);
     }
 
     private HttpResponse<byte[]> fetchFromOrigin(HttpExchange exchange, HttpRequest request) throws IOException {
         try {
-            return originClient.sendRequest(request);
+            HttpResponse<byte[]> response = originClient.sendRequest(request);
+            ServerLogger.info("Origin response: " + response.statusCode() + " " + response.uri());
+            return response;
 
         } catch (HttpTimeoutException e) {
+            ServerLogger.warn("Origin request timed out");
             sendErrorResponse(exchange, 504, "Gateway Timeout");
 
         } catch (IOException e) {
+            ServerLogger.error("Could not connect to origin: " + e.getMessage());
             sendErrorResponse(exchange, 502, "Bad Gateway");
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            ServerLogger.warn("Origin request interrupted");
             sendErrorResponse(exchange, 503, "Service Unavailable");
         }
         return null;
     }
 
     private void sendErrorResponse(HttpExchange exchange, int statusCode, String message) throws IOException {
+        ServerLogger.error(statusCode + " " + message);
         byte[] body = message.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
         exchange.sendResponseHeaders(statusCode, body.length);
