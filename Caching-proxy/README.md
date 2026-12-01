@@ -51,8 +51,6 @@ The application separates responsibilities into dedicated components:
 
 ![Caching proxy architecture](docs/Architecture.png)
 
-The management server operates separately and provides access to cache statistics and management operations.
-
 ## Concepts & Technical Knowledge
 
 This project explores concepts in HTTP communication, networking, reverse proxy architecture, caching, and backend development through practical implementation.
