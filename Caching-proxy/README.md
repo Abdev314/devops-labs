@@ -49,30 +49,7 @@ This project is part of the [roadmap.sh Caching Server project](https://roadmap.
 
 The application separates responsibilities into dedicated components:
 
-```text
-Client
-  |
-  v
-Caching Proxy Server
-  |
-  v
-Request Handler
-  |
-  +----> Cache Lookup
-  |        |
-  |        +---- Cache HIT ---> Return cached response
-  |        |
-  |        +---- Cache MISS --> Origin Client
-  |                              |
-  |                              v
-  |                         Origin Server
-  |                              |
-  |                              v
-  |                         Cache Response
-  |
-  v
-Client Response
-```
+![Caching proxy architecture](docs/Architecture.png)
 
 The management server operates separately and provides access to cache statistics and management operations.
 
