@@ -44,7 +44,7 @@ jobs:
           name: CachingProxy-Windows
           path: Caching-proxy/release/*.exe
 
-   build-linux:
+  build-linux:
     runs-on: ubuntu-latest
 
     steps:
