@@ -132,13 +132,16 @@ This project explores concepts in HTTP communication, networking, reverse proxy 
 
 ## Installation & Usage
 
-### Requirements
+### Linux
 
+#### Requirements
+
+- Linux x86-64
 - Java 21 or later
 - Maven
 - Network access to the configured origin server
 
-### Build
+#### Build
 
 Clone the repository and build the application:
 
@@ -148,17 +151,105 @@ cd devops-labs/Caching-proxy
 mvn clean package
 ```
 
-### Start the Proxy
+#### Run
 
-Start the proxy with a listening port and origin server:
+There are two ways to run the proxy.
+
+**Option 1 : Add the launcher to your PATH**
+
+Copy the `caching-proxy` launcher to a directory in your `PATH`, such as `~/.local/bin`:
 
 ```bash
-mvn exec:java -Dexec.args="--port 8080 --origin https://dummyjson.com"
+cp caching-proxy ~/.local/bin/
+chmod +x ~/.local/bin/caching-proxy
 ```
 
-The proxy will listen on port `8080` and forward requests to `https://dummyjson.com`.
+You can then start the proxy from anywhere:
+
+```bash
+caching-proxy
+```
+
+**Option 2 : Run the JAR directly**
+
+From inside the `Caching-proxy` project directory:
+
+```bash
+java -jar target/Caching-proxy-1.0-SNAPSHOT.jar
+```
+
+Both methods start the same Caching Proxy application.
+
+#### Configuration
+
+Command-line options can be passed when starting the proxy.
+
+Using the launcher:
+
+```bash
+caching-proxy --port 8080 --origin https://dummyjson.com
+```
+
+Using the JAR:
+
+```bash
+java -jar target/Caching-proxy-1.0-SNAPSHOT.jar \
+  --port 8080 \
+  --origin https://dummyjson.com
+```
+
+For example, to limit the cache to 200 entries:
+
+```bash
+caching-proxy \
+  --port 8080 \
+  --origin https://dummyjson.com \
+  --max-entries 200
+```
+
+---
+
+### Windows
+
+#### Requirements
+
+- Windows 10 or later
+- 64-bit x86 processor
+- Network access to the configured origin server
+
+#### Installation
+
+Download the latest Windows installer from the project's GitHub Releases.
+
+Double-click the downloaded installer:
+
+```text
+CachingProxy-1.0.0.exe
+```
+
+The installer includes the required Java runtime, so a separate Java installation is not required.
+
+After installation, launch **CachingProxy** from the Start Menu or desktop shortcut.
+
+#### Configuration
+
+The Windows application supports the same command-line options:
+
+```text
+CachingProxy.exe --port 8080 --origin https://dummyjson.com
+```
+
+For example:
+
+```text
+CachingProxy.exe --port 8080 --origin https://dummyjson.com --max-entries 200
+```
+
+---
 
 ### Make Requests
+
+Once the proxy is running, send requests through port `8080`:
 
 ```bash
 curl -i http://localhost:8080/products/1
@@ -170,17 +261,20 @@ The first request is forwarded to the origin server:
 X-Cache: MISS
 ```
 
-Make the same request again:
+Send the same request again:
 
 ```bash
 curl -i http://localhost:8080/products/1
 ```
 
-The second request can be served from the cache:
+The response can then be served from the cache:
 
 ```http
 X-Cache: HIT
 ```
+
+The proxy also logs request and cache activity in the server console.
+
 
 ## CLI Commands
 
